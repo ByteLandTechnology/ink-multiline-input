@@ -217,7 +217,17 @@ export const MultilineInput = ({
       setCursorIndex(cursorIndex + 1);
       setPasteLength(0);
     } else if (key.backspace || key.delete) {
-      if (cursorIndex > 0) {
+      if (key.delete) {
+        // 🗑️ Delete removes the character under the cursor (forward delete).
+        // The cursor stays put since the text after it shifts left.
+        if (cursorIndex < value.length) {
+          const newValue =
+            value.slice(0, cursorIndex) + value.slice(cursorIndex + 1);
+          onChange(newValue);
+          setPasteLength(0);
+        }
+      } else if (cursorIndex > 0) {
+        // ⌫ Backspace removes the character before the cursor.
         const newValue =
           value.slice(0, cursorIndex - 1) + value.slice(cursorIndex);
         onChange(newValue);

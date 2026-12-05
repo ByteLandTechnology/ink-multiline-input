@@ -148,6 +148,20 @@ export const ControlledMultilineInput = ({
       };
     }
 
+    // Cursor rendering: when the cursor rests on a character, draw it on
+    // top of that character (inverse style) instead of inserting an extra
+    // space that would shift the rest of the text to the right. At the end of
+    // the text or of a line, fall back to an empty block cursor (a space).
+    const cursorVisible = showCursor && focus;
+    const formattedAfterFull = formatText(textAfter);
+    const firstCharAfter = formattedAfterFull.slice(0, 1);
+    const charUnderCursor =
+      cursorVisible && firstCharAfter !== "" && firstCharAfter !== "\n"
+        ? firstCharAfter
+        : "";
+    const cursorSegment = cursorVisible ? charUnderCursor || " " : "";
+    const cursorCharLen = charUnderCursor.length;
+
     // �🔍 Check if highlight range is valid
     const hasValidHighlight =
       highlight &&
@@ -158,19 +172,22 @@ export const ControlledMultilineInput = ({
     if (!hasValidHighlight) {
       // 📍 No explicit highlight: highlight the current cursor line
       const formattedBefore = formatText(textBefore);
-      const formattedAfter = formatText(textAfter);
+      const formattedAfter = formattedAfterFull;
       // Find cursor line boundaries
       const lineStart = formattedBefore.lastIndexOf("\n") + 1;
-      const lineEnd = formattedAfter.indexOf("\n");
+      // Text after the cursor, minus the char the cursor sits on (if any),
+      // so the cursor overlays that char instead of shifting the text.
+      const afterCursor = formattedAfter.slice(cursorCharLen);
+      const lineEnd = afterCursor.indexOf("\n");
       return {
         preCursor: [
           { value: formattedBefore.slice(0, lineStart) },
           { value: formattedBefore.slice(lineStart), type: "highlight" },
-          { value: showCursor && focus ? " " : "", type: "cursor" },
+          { value: cursorSegment, type: "cursor" },
         ],
         postCursor: [
-          { value: formattedAfter.slice(0, lineEnd), type: "highlight" },
-          { value: formattedAfter.slice(lineEnd) },
+          { value: afterCursor.slice(0, lineEnd), type: "highlight" },
+          { value: afterCursor.slice(lineEnd) },
         ],
       };
     } else {
@@ -188,26 +205,37 @@ export const ControlledMultilineInput = ({
             type: "highlight",
           },
           { value: formatText(textBefore.slice(highlight.end)) },
-          { value: " ", type: "cursor" },
+          { value: cursorSegment, type: "cursor" },
         ],
         postCursor: [
           {
             value: formatText(
-              textAfter.slice(0, Math.max(highlight.start - cursorIndex, 0)),
+              formattedAfterFull
+                .slice(cursorCharLen)
+                .slice(
+                  0,
+                  Math.max(highlight.start - cursorIndex - cursorCharLen, 0),
+                ),
             ),
           },
           {
             value: formatText(
-              textAfter.slice(
-                Math.max(highlight.start - cursorIndex, 0),
-                Math.max(highlight.end - cursorIndex, 0),
-              ),
+              formattedAfterFull
+                .slice(cursorCharLen)
+                .slice(
+                  Math.max(highlight.start - cursorIndex - cursorCharLen, 0),
+                  Math.max(highlight.end - cursorIndex - cursorCharLen, 0),
+                ),
             ),
             type: "highlight",
           },
           {
             value: formatText(
-              textAfter.slice(Math.max(highlight.end - cursorIndex, 0)),
+              formattedAfterFull
+                .slice(cursorCharLen)
+                .slice(
+                  Math.max(highlight.end - cursorIndex - cursorCharLen, 0),
+                ),
             ),
           },
         ],
